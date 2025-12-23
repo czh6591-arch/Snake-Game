@@ -11,6 +11,11 @@ height = 500
 cols = 25
 rows = 20
 
+# 游戏模式
+NORMAL_MODE = 0
+BOUNDLESS_MODE = 1
+current_mode = NORMAL_MODE
+
 
 class cube():
     rows = 20
@@ -162,9 +167,51 @@ def randomSnack(rows, item):
     return (x,y)
 
 
+def show_main_menu(win):
+    """显示主菜单界面"""
+    global current_mode
+    menu_font = pygame.font.SysFont('comicsans', 40)
+    sub_font = pygame.font.SysFont('comicsans', 30)
+    
+    while True:
+        win.fill((0,0,0))
+        
+        # 标题
+        title_text = menu_font.render("贪吃蛇游戏", True, (255,255,255))
+        win.blit(title_text, (width//2 - title_text.get_width()//2, height//4))
+        
+        # 正常模式选项
+        normal_text = sub_font.render("1. 正常模式", True, (255,255,255))
+        win.blit(normal_text, (width//2 - normal_text.get_width()//2, height//2))
+        
+        # 无边界模式选项
+        boundless_text = sub_font.render("2. 无边界模式", True, (255,255,255))
+        win.blit(boundless_text, (width//2 - boundless_text.get_width()//2, height//2 + 50))
+        
+        pygame.display.update()
+        
+        # 处理事件
+        for event in pygame.event.get():
+            if event.type == pygame.QUIT:
+                pygame.quit()
+                exit()
+            if event.type == pygame.KEYDOWN:
+                if event.key == pygame.K_1:
+                    current_mode = NORMAL_MODE
+                    return
+                if event.key == pygame.K_2:
+                    current_mode = BOUNDLESS_MODE
+                    return
+
 def main():
     global s, snack, win
+    pygame.init()
     win = pygame.display.set_mode((width,height))
+    pygame.display.set_caption("贪吃蛇游戏")
+    
+    # 显示主菜单
+    show_main_menu(win)
+    
     s = snake((255,0,0), (10,10))
     s.addCube()
     snack = cube(randomSnack(rows,s), color=(0,255,0))
@@ -176,9 +223,22 @@ def main():
         clock.tick(10)
         s.move()
         headPos = s.head.pos
-        if headPos[0] >= 20 or headPos[0] < 0 or headPos[1] >= 20 or headPos[1] < 0:
-            print("Score:", len(s.body))
-            s.reset((10, 10))
+        
+        # 根据模式处理边界
+        if current_mode == NORMAL_MODE:
+            if headPos[0] >= 20 or headPos[0] < 0 or headPos[1] >= 20 or headPos[1] < 0:
+                print("Score:", len(s.body))
+                s.reset((10, 10))
+        else:  # 无边界模式
+            # 处理穿墙
+            if headPos[0] >= 20:
+                s.head.pos = (0, headPos[1])
+            elif headPos[0] < 0:
+                s.head.pos = (19, headPos[1])
+            if headPos[1] >= 20:
+                s.head.pos = (headPos[0], 0)
+            elif headPos[1] < 0:
+                s.head.pos = (headPos[0], 19)
 
         if s.body[0].pos == snack.pos:
             s.addCube()
