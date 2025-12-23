@@ -5,11 +5,16 @@ import random
 import tkinter as tk
 from tkinter import messagebox
 
+# Initialize pygame
+pygame.init()
+
 width = 500
 height = 500
 
 cols = 25
 rows = 20
+
+game_mode = 0  # 0: normal mode, 1: borderless mode
 
 
 class cube():
@@ -40,6 +45,31 @@ class cube():
             circleMiddle2 = (i*dis + dis -radius*2, j*dis+8)
             pygame.draw.circle(surface, (0,0,0), circleMiddle, radius)
             pygame.draw.circle(surface, (0,0,0), circleMiddle2, radius)
+
+
+class obstacle():
+    rows = 20
+    w = 500
+    def __init__(self, start, dirnx=1, dirny=0, color=(255, 255, 0), speed=1):
+        self.pos = start
+        self.dirnx = dirnx
+        self.dirny = dirny
+        self.color = color
+        self.speed = speed
+        self.move_count = 0
+
+    def move(self):
+        self.move_count += 1
+        if self.move_count >= self.speed:
+            self.pos = (self.pos[0] + self.dirnx, self.pos[1] + self.dirny)
+            self.move_count = 0
+        
+    def draw(self, surface):
+        dis = self.w // self.rows
+        i = self.pos[0]
+        j = self.pos[1]
+        
+        pygame.draw.rect(surface, self.color, (i*dis+1,j*dis+1,dis-2,dis-2))
         
 
 
@@ -59,25 +89,26 @@ class snake():
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 pygame.quit()
-            keys = pygame.key.get_pressed()
+                quit()
+        
+        keys = pygame.key.get_pressed()
 
-            for key in keys:
-                if keys[pygame.K_LEFT]:
-                    self.dirnx = -1
-                    self.dirny = 0
-                    self.turns[self.head.pos[:]] = [self.dirnx,self.dirny]
-                elif keys[pygame.K_RIGHT]:
-                    self.dirnx = 1
-                    self.dirny = 0
-                    self.turns[self.head.pos[:]] = [self.dirnx,self.dirny]
-                elif keys[pygame.K_UP]:
-                    self.dirny = -1
-                    self.dirnx = 0
-                    self.turns[self.head.pos[:]] = [self.dirnx,self.dirny]
-                elif keys[pygame.K_DOWN]:
-                    self.dirny = 1
-                    self.dirnx = 0
-                    self.turns[self.head.pos[:]] = [self.dirnx,self.dirny]
+        if keys[pygame.K_LEFT]:
+            self.dirnx = -1
+            self.dirny = 0
+            self.turns[self.head.pos[:]] = [self.dirnx,self.dirny]
+        elif keys[pygame.K_RIGHT]:
+            self.dirnx = 1
+            self.dirny = 0
+            self.turns[self.head.pos[:]] = [self.dirnx,self.dirny]
+        elif keys[pygame.K_UP]:
+            self.dirny = -1
+            self.dirnx = 0
+            self.turns[self.head.pos[:]] = [self.dirnx,self.dirny]
+        elif keys[pygame.K_DOWN]:
+            self.dirny = 1
+            self.dirnx = 0
+            self.turns[self.head.pos[:]] = [self.dirnx,self.dirny]
         
         for i, c in enumerate(self.body):
             p = c.pos[:]
@@ -124,11 +155,13 @@ class snake():
 
 
 def redrawWindow():
-    global win
+    global win, obstacles
     win.fill((0,0,0))
     drawGrid(width, rows, win)
     s.draw(win)
     snack.draw(win)
+    for obs in obstacles:
+        obs.draw(win)
     pygame.display.update()
     pass
 
@@ -162,12 +195,81 @@ def randomSnack(rows, item):
     return (x,y)
 
 
+def mode_select():
+    global game_mode
+    win = pygame.display.set_mode((width, height))
+    pygame.display.set_caption("Snake Game - Mode Selection")
+    
+    font = pygame.font.SysFont("comicsans", 40)
+    font_small = pygame.font.SysFont("comicsans", 25)
+    
+    running = True
+    while running:
+        win.fill((0, 0, 0))
+        
+        title = font.render("Snake Game", True, (255, 255, 255))
+        win.blit(title, (width//2 - title.get_width()//2, height//2 - 150))
+        
+        normal_mode_text = font_small.render("1. Normal Mode", True, (255, 0, 0))
+        borderless_mode_text = font_small.render("2. Borderless Mode", True, (0, 255, 0))
+        instruction_text = font_small.render("Press 1 or 2 to select mode", True, (255, 255, 255))
+        
+        win.blit(normal_mode_text, (width//2 - normal_mode_text.get_width()//2, height//2 - 50))
+        win.blit(borderless_mode_text, (width//2 - borderless_mode_text.get_width()//2, height//2))
+        win.blit(instruction_text, (width//2 - instruction_text.get_width()//2, height//2 + 80))
+        
+        pygame.display.update()
+        
+        for event in pygame.event.get():
+            if event.type == pygame.QUIT:
+                pygame.quit()
+                quit()
+            if event.type == pygame.KEYDOWN:
+                if event.key == pygame.K_1:
+                    game_mode = 0
+                    running = False
+                elif event.key == pygame.K_2:
+                    game_mode = 1
+                    running = False
+
+def randomObstacle(rows, snake_pos, num_obstacles=5):
+    obstacles = []
+    # Generate directions: left, right, up, down
+    directions = [(-1, 0), (1, 0), (0, -1), (0, 1)]
+    
+    # Get snake's head position
+    snake_head_pos = snake_pos.head.pos
+    
+    for _ in range(num_obstacles):
+        while True:
+            x = random.randrange(0, rows)
+            y = random.randrange(0, rows)
+            # Check if obstacle is too close to snake's starting position
+            if abs(x - snake_head_pos[0]) <= 1 and abs(y - snake_head_pos[1]) <= 1:
+                continue
+            # Check if obstacle is not on snake's body
+            snake_positions = [c.pos for c in snake_pos.body] if hasattr(snake_pos, 'body') else []
+            if (x, y) not in snake_positions:
+                break
+        
+        # Random direction and speed (1-3)
+        dirnx, dirny = random.choice(directions)
+        speed = random.randint(1, 3)
+        obstacles.append(obstacle((x, y), dirnx, dirny, speed=speed))
+    
+    return obstacles
+
+
 def main():
-    global s, snack, win
+    global s, snack, win, obstacles
+    mode_select()
+    
     win = pygame.display.set_mode((width,height))
+    pygame.display.set_caption(f"Snake Game - {'Normal Mode' if game_mode == 0 else 'Borderless Mode'}")
     s = snake((255,0,0), (10,10))
     s.addCube()
     snack = cube(randomSnack(rows,s), color=(0,255,0))
+    obstacles = randomObstacle(rows, s)
     flag = True
     clock = pygame.time.Clock()
     
@@ -176,10 +278,61 @@ def main():
         clock.tick(10)
         s.move()
         headPos = s.head.pos
-        if headPos[0] >= 20 or headPos[0] < 0 or headPos[1] >= 20 or headPos[1] < 0:
-            print("Score:", len(s.body))
-            s.reset((10, 10))
+        
+        # Handle borderless mode
+        if game_mode == 1:
+            new_x = headPos[0] % rows
+            new_y = headPos[1] % rows
+            s.head.pos = (new_x, new_y)
+            # Update all body positions
+            for i, c in enumerate(s.body):
+                if i == 0:
+                    continue  # already updated head
+                c.pos = (c.pos[0] % rows, c.pos[1] % rows)
+        else:
+            # Normal mode border collision
+            if headPos[0] >= rows or headPos[0] < 0 or headPos[1] >= rows or headPos[1] < 0:
+                print("Score:", len(s.body))
+                s.reset((10, 10))
+                obstacles = randomObstacle(rows, s)
 
+        # Move obstacles
+        for obs in obstacles:
+            obs.move()
+            # Handle obstacle border collision
+            if obs.pos[0] < 0 or obs.pos[0] >= rows or obs.pos[1] < 0 or obs.pos[1] >= rows:
+                # Change direction when hitting border
+                # Try to move towards the center
+                directions = []
+                if obs.pos[0] < 0:
+                    # Hit left border, prefer moving right or up/down
+                    directions = [(1, 0), (0, -1), (0, 1)]
+                elif obs.pos[0] >= rows:
+                    # Hit right border, prefer moving left or up/down
+                    directions = [(-1, 0), (0, -1), (0, 1)]
+                elif obs.pos[1] < 0:
+                    # Hit top border, prefer moving down or left/right
+                    directions = [(0, 1), (-1, 0), (1, 0)]
+                elif obs.pos[1] >= rows:
+                    # Hit bottom border, prefer moving up or left/right
+                    directions = [(0, -1), (-1, 0), (1, 0)]
+                else:
+                    # Default directions if none of the above
+                    directions = [(-1, 0), (1, 0), (0, -1), (0, 1)]
+                
+                obs.dirnx, obs.dirny = random.choice(directions)
+                # Reset position to be within bounds
+                obs.pos = (max(0, min(obs.pos[0], rows-1)), max(0, min(obs.pos[1], rows-1)))
+
+        # Check collision with obstacles
+        head_pos = s.head.pos
+        for obs in obstacles:
+            if head_pos == obs.pos:
+                print("Score:", len(s.body))
+                s.reset((10, 10))
+                obstacles = randomObstacle(rows, s)
+                break
+        
         if s.body[0].pos == snack.pos:
             s.addCube()
             snack = cube(randomSnack(rows,s), color=(0,255,0))
@@ -188,6 +341,7 @@ def main():
             if s.body[x].pos in list(map(lambda z:z.pos,s.body[x+1:])):
                 print("Score:", len(s.body))
                 s.reset((10,10))
+                obstacles = randomObstacle(rows, s)
                 break
                     
         redrawWindow()
